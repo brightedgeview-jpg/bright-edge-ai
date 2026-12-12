@@ -93,32 +93,51 @@ async function runWebsiteGenerate(
     throw new AiError("cancelled", "Website generation was cancelled before execution.");
   }
 
-  const prefs = await getOwnerPreferences(ctx.supabase, ctx.ownerId);
+  console.log("[runWebsiteGenerate] Starting for job:", ctx.jobId);
 
-  const resolved = await chatWithResolution(
-    "fast",
-    null,
-    prefs?.fast_model ?? null,
-    {
-      messages: [
-        {
-          role: "user",
-          content:
-            "Generate a complete responsive single-page website HTML with Tailwind CSS. " +
-            "Business info: " +
-            JSON.stringify(payload) +
-            ". Output ONLY the complete HTML string — no analysis, no conversation, no markdown formatting, no triple-backtick code blocks. The HTML must include <head> with meta charset/viewport, Tailwind CDN, and body with these sections: header (logo+nav), hero (headline+CTA), services (3 cards), about (paragraph+bullets), contact (form+address), footer. All classes must be Tailwind responsive. No JS needed beyond what Tailwind provides.",
-        },
-      ],
-      maxTokens: 1000,
-      temperature: 0,
-    }
-  );
+  const prefs = await getOwnerPreferences(ctx.supabase, ctx.ownerId);
+  console.log("[runWebsiteGenerate] Preferences:", prefs);
+
+  let resolved;
+  try {
+    resolved = await chatWithResolution(
+      "fast",
+      null,
+      prefs?.fast_model ?? null,
+      {
+        messages: [
+          {
+            role: "user",
+            content:
+              "Generate a complete responsive single-page website HTML with Tailwind CSS. " +
+              "Business info: " +
+              JSON.stringify(payload) +
+              ". Output ONLY the complete HTML string — no analysis, no conversation, no markdown formatting, no triple-backtick code blocks. The HTML must include <head> with meta charset/viewport, Tailwind CDN, and body with these sections: header (logo+nav), hero (headline+CTA), services (3 cards), about (paragraph+bullets), contact (form+address), footer. All classes must be Tailwind responsive. No JS needed beyond what Tailwind provides. Make it complete and substantial.",
+          },
+        ],
+        maxTokens: 3000,
+        temperature: 0,
+      }
+    );
+  } catch (err) {
+    const e = err as Error;
+    console.error("[runWebsiteGenerate] chatWithResolution error:", e);
+    console.error("[runWebsiteGenerate] error name:", e.name);
+    console.error("[runWebsiteGenerate] error message:", e.message);
+    console.error("[runWebsiteGenerate] error kind:", (e as any).kind);
+    console.error("[runWebsiteGenerate] error stack:", e.stack);
+    throw e;
+  }
+
+  console.log("[runWebsiteGenerate] Resolved model:", resolved?.result?.model);
+  console.log("[runWebsiteGenerate] Resolved reason:", resolved?.resolved?.reason);
 
   const htmlContent = resolved.result.content?.trim() ?? "";
   if (!htmlContent) {
     throw new AiError("server", "Website generation produced no HTML content.", 500);
   }
+
+  console.log("[runWebsiteGenerate] HTML length:", htmlContent.length);
 
   // Persist to DB: create website row + version
   const baseSlug = (payload.business_name as string || "website")
@@ -127,6 +146,7 @@ async function runWebsiteGenerate(
     .replace(/^-|-$/g, "");
   const slug = `${baseSlug}-${Date.now().toString(36)}`;
 
+  console.log("[runWebsiteGenerate] Inserting website row...");
   const { data: website, error: websiteErr } = await ctx.supabase
     .from("websites")
     .insert({
@@ -144,13 +164,20 @@ async function runWebsiteGenerate(
     .select("*")
     .single();
 
-  if (websiteErr) throw websiteErr;
+  if (websiteErr) {
+    console.error("[runWebsiteGenerate] Website insert error:", websiteErr);
+    throw websiteErr;
+  }
+
+  console.log("[runWebsiteGenerate] Website created:", website.id);
 
   // Store as a website version
+  console.log("[runWebsiteGenerate] Inserting website version...");
   const { error: versionErr } = await ctx.supabase
     .from("website_versions")
     .insert({
       website_id: website.id,
+      owner_id: ctx.ownerId,
       version: (website.generation_count ?? 0) + 1,
       content: JSON.stringify({ files: { "index.html": htmlContent } }),
       source: "generate",
@@ -158,13 +185,21 @@ async function runWebsiteGenerate(
       job_id: ctx.jobId,
     });
 
-  if (versionErr) throw versionErr;
+  if (versionErr) {
+    console.error("[runWebsiteGenerate] Version insert error:", versionErr);
+    throw versionErr;
+  }
+
+  console.log("[runWebsiteGenerate] Version created");
 
   // Update generation count
+  console.log("[runWebsiteGenerate] Updating generation count...");
   await ctx.supabase
     .from("websites")
     .update({ generation_count: (website.generation_count ?? 0) + 1 })
     .eq("id", website.id);
+
+  console.log("[runWebsiteGenerate] Done");
 
   return {
     websiteId: website.id,
@@ -185,6 +220,8 @@ async function runWebsiteEdit(
   if (await ctx.isCancelled()) {
     throw new AiError("cancelled", "Website edit was cancelled before execution.");
   }
+
+  console.log("[runWebsiteEdit] Starting for job:", ctx.jobId);
 
   const { websiteId, version, editInstructions } = payload as {
     websiteId: string;
@@ -229,10 +266,10 @@ async function runWebsiteEdit(
             (currentContent.files?.["index.html"] ? currentContent.files["index.html"].slice(0, 2000) : "empty") +
             ". Edit instructions: " +
             editInstructions +
-            ". Output only the new HTML string.",
+            ". Output only the new HTML string. Make it complete and substantial.",
         },
       ],
-      maxTokens: 1500,
+      maxTokens: 3000,
       temperature: 0,
     }
   );
@@ -244,10 +281,12 @@ async function runWebsiteEdit(
 
   // Create new version
   const newVersionNum = (currentVersion?.version ?? 0) + 1;
+  console.log("[runWebsiteEdit] Inserting website version...");
   const { error: versionErr } = await ctx.supabase
     .from("website_versions")
     .insert({
       website_id: websiteId,
+      owner_id: ctx.ownerId,
       version: newVersionNum,
       content: JSON.stringify({ files: { "index.html": newHtml } }),
       source: "edit",

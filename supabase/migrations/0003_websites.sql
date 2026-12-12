@@ -13,6 +13,7 @@ alter table public.websites
 
 -- ── 1. WEBSITES: business brief + lifecycle columns ──────────────────────
 alter table public.websites
+  add column if not exists business_name        text,
   add column if not exists business_description text,
   add column if not exists industry             text,
   add column if not exists services             text,
