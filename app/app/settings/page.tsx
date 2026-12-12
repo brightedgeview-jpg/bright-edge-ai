@@ -4,6 +4,7 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { integrations } from "@/lib/config";
+import { AiModelManager } from "@/components/settings/ai-model-manager";
 
 export const metadata = { title: "Settings" };
 
@@ -68,6 +69,9 @@ export default function SettingsPage() {
           ))}
         </CardContent>
       </Card>
+
+      {/* AI Model Manager (client component) */}
+      <AiModelManager />
 
       {/* Workspace info */}
       <Card>

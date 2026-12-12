@@ -11,6 +11,7 @@ import {
   Zap,
   BarChart3,
   Settings,
+  MessageSquare,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
@@ -32,6 +33,13 @@ export const navigation: NavItem[] = [
     href: "/app",
     icon: LayoutDashboard,
     description: "High-level snapshot of your workspace",
+    group: "workspace",
+  },
+  {
+    title: "AI Assistant",
+    href: "/app/assistant",
+    icon: MessageSquare,
+    description: "Chat with the central AI engine",
     group: "workspace",
   },
   {

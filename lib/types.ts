@@ -84,7 +84,13 @@ export interface Project {
   updated_at: string;
 }
 
-export type WebsiteStatus = "generating" | "draft" | "review" | "published";
+export type WebsiteStatus =
+  | "generating"
+  | "draft"
+  | "review"
+  | "published"
+  | "approved"
+  | "failed";
 
 export interface Website {
   id: string;
@@ -97,18 +103,38 @@ export interface Website {
   preview_url: string | null;
   production_url: string | null;
   current_version: number;
+  business_description: string | null;
+  industry: string | null;
+  services: string | null;
+  target_audience: string | null;
+  location: string | null;
+  design_notes: string | null;
+  generation_count: number;
+  edit_count: number;
+  last_error: string | null;
+  approved_at: string | null;
   created_at: string;
   updated_at: string;
 }
+
+export type WebsiteVersionSource = "generate" | "edit" | "restore";
+
+/** A generated website file set: path → file content. */
+export type WebsiteFiles = Record<string, string>;
 
 export interface WebsiteVersion {
   id: string;
   website_id: string;
   owner_id: string;
   version: number;
-  content: unknown; // JSONB content tree
+  /** JSONB content tree: { files: WebsiteFiles } for generated sites. */
+  content: { files?: WebsiteFiles } | unknown;
   changelog: string | null;
   created_by: string | null;
+  source: WebsiteVersionSource | null;
+  files_changed: string[] | null;
+  prompt: string | null;
+  job_id: string | null;
   created_at: string;
 }
 
@@ -182,6 +208,110 @@ export interface Database {
       activity_logs: { Row: ActivityLog; Insert: never; Update: never };
       approvals: { Row: Approval; Insert: never; Update: never };
       payments: { Row: Payment; Insert: never; Update: never };
+      ai_conversations: { Row: AiConversation; Insert: never; Update: never };
+      ai_messages: { Row: AiMessage; Insert: never; Update: never };
+      ai_preferences: { Row: AiPreferencesRow; Insert: never; Update: never };
+      agent_runs: { Row: AgentRun; Insert: never; Update: never };
+      jobs: { Row: Job; Insert: never; Update: never };
+      website_tests: { Row: WebsiteTest; Insert: never; Update: never };
     };
   };
+}
+
+/* ── Phase 02: Central AI engine ────────────────────────────────────────── */
+
+export type AiContextType = "assistant" | "website_builder";
+
+export interface AiConversation {
+  id: string;
+  owner_id: string;
+  title: string;
+  context_type: AiContextType;
+  context_id: string | null;
+  model: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AiMessage {
+  id: string;
+  owner_id: string;
+  conversation_id: string;
+  role: "user" | "assistant" | "system";
+  content: string;
+  model: string | null;
+  prompt_tokens: number | null;
+  completion_tokens: number | null;
+  created_at: string;
+}
+
+export interface AiPreferencesRow {
+  owner_id: string;
+  best_free_model: string | null;
+  fast_model: string | null;
+  coding_model: string | null;
+  manual_model: string | null;
+  updated_at: string;
+}
+
+export type AgentRunStatus =
+  | "queued"
+  | "running"
+  | "completed"
+  | "failed"
+  | "cancelled";
+
+export interface AgentRun {
+  id: string;
+  owner_id: string;
+  agent_id: string;
+  status: AgentRunStatus;
+  input: Record<string, unknown>;
+  output: Record<string, unknown> | null;
+  error: string | null;
+  prompt_tokens: number;
+  completion_tokens: number;
+  job_id: string | null;
+  started_at: string | null;
+  finished_at: string | null;
+  created_at: string;
+}
+
+export type JobStatus =
+  | "queued"
+  | "running"
+  | "completed"
+  | "failed"
+  | "cancelled";
+
+export interface Job {
+  id: string;
+  owner_id: string;
+  type: string;
+  status: JobStatus;
+  payload: Record<string, unknown>;
+  result: Record<string, unknown> | null;
+  error: string | null;
+  attempts: number;
+  max_attempts: number;
+  cancel_requested: boolean;
+  worker_id: string | null;
+  available_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+/* ── Phase 03: Website testing ──────────────────────────────────────────── */
+
+export interface WebsiteTest {
+  id: string;
+  owner_id: string;
+  website_id: string;
+  version: number;
+  passed: boolean;
+  results: unknown;
+  summary: string | null;
+  created_at: string;
 }

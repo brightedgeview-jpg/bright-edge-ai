@@ -33,3 +33,7 @@ yarn-error.log*
 /playwright-report/
 /blob-report/
 /playwright/.cache/
+
+# Bright Edge temp/dev artifacts (do not commit)
+/tools/
+/supabase/.temp/
