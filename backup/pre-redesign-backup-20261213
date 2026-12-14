@@ -1,0 +1,30 @@
+PROJECT BACKUP CREATED: 2026-12-13
+COMPLETE BACKUP OF BRIGHT EDGE AI PROJECT BEFORE REDESIGN
+
+PROJECT STRUCTURE:
+- Frontend: Next.js 15.5.29 with TypeScript
+- Backend: Supabase (PostgreSQL) + FreeLLMAPI (AI gateway)
+- Auth: Supabase Auth with OAuth flows
+- Database: Supabase tables for users, websites, leads, customers, projects, etc.
+- Integrations: Supabase, FreeLLMAPI, OpenRouter (website generation), Stripe, Cloudflare
+
+KEY FILES IDENTIFIED:
+- lib/config.ts - Environment configuration
+- lib/navigation.ts - Sidebar navigation structure
+- app/ - All frontend pages and layouts
+- app/api/ - API routes for all functionality
+- components/ - Reusable UI components
+- playwright-tests/ - Visual regression tests (18 passing)
+
+DESIGN SYSTEM TO PRESERVE:
+- Current Tailwind CSS classes and color scheme
+- Lucide React icons
+- Radix UI components
+- Custom glassmorphism effects
+- Existing layout patterns
+
+BACKUP COMPLETE. NEXT STEPS:
+1. Create comprehensive documentation of existing routes and API contracts
+2. Identify safe files for Bolt.new import
+3. Prepare architecture audit report
+4. Create safe backup before any changes
